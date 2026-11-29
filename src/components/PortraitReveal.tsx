@@ -2,71 +2,101 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-const TRAIL_COUNT = 10;
+const SAMPLE_POINTS = 28;
+const DROPLET_COUNT = 4;
 
-interface TrailPoint {
+interface DropletState {
   x: number;
   y: number;
-  vx: number;
-  vy: number;
+  r: number;
 }
 
 interface PortraitRevealProps {
   fullReveal: boolean;
   active?: boolean;
+  onToggleReveal?: () => void;
+}
+
+function pointsToClosedSmoothPath(pts: [number, number][]): string {
+  const n = pts.length;
+  if (n < 3) return "";
+  let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n];
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % n];
+    const p3 = pts[(i + 2) % n];
+    const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)} ${cp2x.toFixed(1)} ${cp2y.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return `${d} Z`;
 }
 
 /**
- * Renders Ayaan's cyber-masked portrait in front by default with an opening
- * biometric visor scan + laser sweep, and smoothly reveals the aligned real-face
- * portrait on demand (zero idle RAF work on mobile or at rest).
+ * Interactive cyber-mask -> real-face reveal with a 60fps harmonic liquid-water
+ * wave contour, directional fluid wake, trailing droplets, and works natively
+ * on both desktop hover and mobile touch/drag.
  */
-export default function PortraitReveal({ fullReveal, active = true }: PortraitRevealProps) {
+export default function PortraitReveal({
+  fullReveal,
+  active = true,
+  onToggleReveal,
+}: PortraitRevealProps) {
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const revealMaskId = `liquid-reveal-mask-${rawId}`;
-  const rimMaskId = `liquid-rim-mask-${rawId}`;
-  const outerFilterId = `liquid-displace-outer-${rawId}`;
-  const innerFilterId = `liquid-displace-inner-${rawId}`;
   const rimGradId = `liquid-rim-grad-${rawId}`;
   const scanBeamGradId = `cyber-scan-grad-${rawId}`;
   const maskClipId = `portrait-mask-clip-${rawId}`;
 
   const [showFaceLayer, setShowFaceLayer] = useState(fullReveal);
-  const [hasFinePointer, setHasFinePointer] = useState(false);
 
   const svgRef = useRef<SVGSVGElement>(null);
-  const revealCirclesRef = useRef<(SVGCircleElement | null)[]>([]);
-  const rimOuterCirclesRef = useRef<(SVGCircleElement | null)[]>([]);
-  const rimInnerCirclesRef = useRef<(SVGCircleElement | null)[]>([]);
+  const liquidMaskPathRef = useRef<SVGPathElement>(null);
+  const liquidRimOuterRef = useRef<SVGPathElement>(null);
+  const liquidRimCoreRef = useRef<SVGPathElement>(null);
+  const dropletMaskRefs = useRef<(SVGCircleElement | null)[]>([]);
+  const dropletRimRefs = useRef<(SVGCircleElement | null)[]>([]);
   const scheduleLoopRef = useRef<() => void>(() => {});
+
+  const touchMetaRef = useRef({
+    downX: 0,
+    downY: 0,
+    moved: false,
+    scrollCanceled: false,
+  });
 
   const animState = useRef({
     targetX: 295,
-    targetY: 215,
+    targetY: 205,
+    headX: 295,
+    headY: 205,
+    vx: 0,
+    vy: 0,
+    velAngle: 0,
+    smoothSpeed: 0,
     targetRadius: 0,
     currentRadius: 0,
     hovering: false,
+    touchDragging: false,
     full: false,
     time: 0,
-    trail: Array.from({ length: TRAIL_COUNT }, (): TrailPoint => ({
+    droplets: Array.from({ length: DROPLET_COUNT }, (): DropletState => ({
       x: 295,
-      y: 215,
-      vx: 0,
-      vy: 0,
+      y: 205,
+      r: 0,
     })),
   });
-
-  useEffect(() => {
-    setHasFinePointer(window.matchMedia("(pointer: fine)").matches);
-  }, []);
 
   useEffect(() => {
     animState.current.full = fullReveal;
     if (fullReveal) {
       setShowFaceLayer(true);
-      animState.current.targetRadius = 960;
+      animState.current.targetRadius = 1220;
       scheduleLoopRef.current();
-    } else if (!animState.current.hovering) {
+    } else if (!animState.current.hovering && !animState.current.touchDragging) {
       animState.current.targetRadius = 0;
       scheduleLoopRef.current();
     }
@@ -74,84 +104,125 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fine = window.matchMedia("(pointer: fine)").matches;
     let rafId = 0;
 
     const tick = () => {
       rafId = 0;
-      const state = animState.current;
-      state.time += 0.035;
+      const s = animState.current;
+      s.time += 0.045;
 
-      const radiusEase = state.full ? 0.14 : state.hovering ? 0.18 : 0.12;
-      state.currentRadius += (state.targetRadius - state.currentRadius) * radiusEase;
+      const interacting = s.hovering || s.touchDragging;
+      const radiusEase = s.full ? 0.085 : interacting ? 0.16 : 0.12;
+      s.currentRadius += (s.targetRadius - s.currentRadius) * radiusEase;
 
-      if (prefersReducedMotion || !fine) {
-        for (let i = 0; i < TRAIL_COUNT; i++) {
-          state.trail[i].x = state.targetX;
-          state.trail[i].y = state.targetY;
-          state.trail[i].vx = 0;
-          state.trail[i].vy = 0;
+      const prevX = s.headX;
+      const prevY = s.headY;
+      const headEase = prefersReducedMotion ? 1 : interacting ? 0.24 : 0.14;
+      s.headX += (s.targetX - s.headX) * headEase;
+      s.headY += (s.targetY - s.headY) * headEase;
+
+      const rawVx = s.headX - prevX;
+      const rawVy = s.headY - prevY;
+      s.vx += (rawVx - s.vx) * 0.28;
+      s.vy += (rawVy - s.vy) * 0.28;
+
+      const instSpeed = Math.hypot(s.vx, s.vy);
+      s.smoothSpeed += (instSpeed - s.smoothSpeed) * 0.2;
+      if (instSpeed > 0.35) {
+        s.velAngle = Math.atan2(s.vy, s.vx);
+      }
+
+      // Update trailing satellite droplets behind water puddle
+      for (let d = 0; d < DROPLET_COUNT; d++) {
+        const prevNode = d === 0 ? { x: s.headX, y: s.headY } : s.droplets[d - 1];
+        const drop = s.droplets[d];
+        const lag = Math.max(0.09, 0.22 - d * 0.035);
+        drop.x += (prevNode.x - drop.x) * lag;
+        drop.y += (prevNode.y - drop.y) * lag;
+
+        const targetDropR =
+          !s.full && interacting && s.currentRadius > 20
+            ? Math.max(7, (24 - d * 4.5) * Math.min(1.35, 0.65 + s.smoothSpeed * 0.045))
+            : 0;
+        drop.r += (targetDropR - drop.r) * 0.16;
+
+        const maskDot = dropletMaskRefs.current[d];
+        const rimDot = dropletRimRefs.current[d];
+        const showDrop = drop.r > 1.2 && !s.full;
+        if (maskDot && rimDot) {
+          const cxStr = drop.x.toFixed(1);
+          const cyStr = drop.y.toFixed(1);
+          const rStr = showDrop ? drop.r.toFixed(1) : "0";
+          maskDot.setAttribute("cx", cxStr);
+          maskDot.setAttribute("cy", cyStr);
+          maskDot.setAttribute("r", rStr);
+
+          rimDot.setAttribute("cx", cxStr);
+          rimDot.setAttribute("cy", cyStr);
+          rimDot.setAttribute("r", showDrop ? (drop.r + 1).toFixed(1) : "0");
+          rimDot.setAttribute("opacity", showDrop ? "0.75" : "0");
+        }
+      }
+
+      // Compute harmonic liquid water contour around current head point
+      if (s.currentRadius > 0.4) {
+        const edgeBlend = s.full
+          ? Math.max(0, 1 - Math.max(0, s.currentRadius - 720) / 220)
+          : 1;
+        const speedWake = prefersReducedMotion ? 0 : Math.min(54, s.smoothSpeed * 2.2) * edgeBlend;
+        const waveAmp = prefersReducedMotion
+          ? 0
+          : (s.full
+              ? Math.min(38, 12 + s.currentRadius * 0.055)
+              : Math.min(26, 10 + s.currentRadius * 0.075 + s.smoothSpeed * 0.45)) * edgeBlend;
+
+        const pts: [number, number][] = [];
+        for (let i = 0; i < SAMPLE_POINTS; i++) {
+          const theta = (i / SAMPLE_POINTS) * Math.PI * 2;
+          const dirDot = Math.cos(theta - s.velAngle);
+          const wake = dirDot < 0 ? Math.abs(dirDot) * speedWake : dirDot * speedWake * 0.25;
+          const wave =
+            Math.sin(theta * 3 + s.time * 2.1) * waveAmp +
+            Math.cos(theta * 5 - s.time * 2.8) * (waveAmp * 0.48) +
+            Math.sin(theta * 7 + s.time * 3.5) * (waveAmp * 0.22);
+
+          const r = Math.max(0, s.currentRadius + wake + wave);
+          pts.push([s.headX + Math.cos(theta) * r, s.headY + Math.sin(theta) * r]);
+        }
+
+        const pathD = pointsToClosedSmoothPath(pts);
+        liquidMaskPathRef.current?.setAttribute("d", pathD);
+
+        const showRim = s.currentRadius > 6 && (!s.full || s.currentRadius < 1120);
+        const rimOpacity = showRim
+          ? (s.full ? Math.min(0.85, Math.max(0, (1120 - s.currentRadius) / 160)) : 0.85).toFixed(2)
+          : "0";
+
+        if (liquidRimOuterRef.current && liquidRimCoreRef.current) {
+          liquidRimOuterRef.current.setAttribute("d", pathD);
+          liquidRimCoreRef.current.setAttribute("d", pathD);
+          liquidRimOuterRef.current.setAttribute("opacity", showRim ? (Number(rimOpacity) * 0.35).toFixed(2) : "0");
+          liquidRimCoreRef.current.setAttribute("opacity", rimOpacity);
         }
       } else {
-        const prevHeadX = state.trail[0].x;
-        const prevHeadY = state.trail[0].y;
-        state.trail[0].x += (state.targetX - state.trail[0].x) * 0.28;
-        state.trail[0].y += (state.targetY - state.trail[0].y) * 0.28;
-        state.trail[0].vx = state.trail[0].x - prevHeadX;
-        state.trail[0].vy = state.trail[0].y - prevHeadY;
-
-        for (let i = 1; i < TRAIL_COUNT; i++) {
-          const prev = state.trail[i - 1];
-          const curr = state.trail[i];
-          const lag = Math.max(0.11, 0.36 - i * 0.026);
-          curr.x += (prev.x - curr.x) * lag;
-          curr.y += (prev.y - curr.y) * lag;
-        }
+        liquidMaskPathRef.current?.setAttribute("d", "");
+        liquidRimOuterRef.current?.setAttribute("opacity", "0");
+        liquidRimCoreRef.current?.setAttribute("opacity", "0");
       }
 
-      const speed = Math.hypot(state.trail[0].vx, state.trail[0].vy);
-      const speedBoost = Math.min(28, speed * 0.9);
+      const settling =
+        Math.abs(s.targetRadius - s.currentRadius) > 0.5 ||
+        Math.abs(s.targetX - s.headX) > 0.5 ||
+        Math.abs(s.targetY - s.headY) > 0.5 ||
+        s.smoothSpeed > 0.25;
 
-      for (let i = 0; i < TRAIL_COUNT; i++) {
-        const angle = state.time * (1.2 + i * 0.15) + i * 1.45;
-        const lobeAmp = state.full || prefersReducedMotion || !fine ? 0 : i < 4 ? 16 : 8;
-        const ox = Math.cos(angle) * lobeAmp;
-        const oy = Math.sin(angle * 1.3) * lobeAmp;
+      const fullDone = s.full && s.currentRadius >= 1205;
+      const keepGoing = (interacting && !prefersReducedMotion) || (settling && !fullDone);
 
-        const cx = (state.trail[i].x + ox).toFixed(1);
-        const cy = (state.trail[i].y + oy).toFixed(1);
-
-        const taper = state.full || !fine ? 1 : Math.max(0.24, 1 - i * 0.082);
-        const baseR = Math.max(0, (state.currentRadius + (i === 0 ? speedBoost : 0)) * taper);
-
-        const revEl = revealCirclesRef.current[i];
-        if (revEl) {
-          revEl.setAttribute("cx", cx);
-          revEl.setAttribute("cy", cy);
-          revEl.setAttribute("r", baseR.toFixed(1));
-        }
-
-        const outerEl = rimOuterCirclesRef.current[i];
-        const innerEl = rimInnerCirclesRef.current[i];
-        const showRim = fine && !state.full && baseR > 8;
-        if (outerEl && innerEl) {
-          outerEl.setAttribute("cx", cx);
-          outerEl.setAttribute("cy", cy);
-          outerEl.setAttribute("r", showRim ? (baseR + 3).toFixed(1) : "0");
-
-          innerEl.setAttribute("cx", cx);
-          innerEl.setAttribute("cy", cy);
-          innerEl.setAttribute("r", showRim ? Math.max(0, baseR - 1.5).toFixed(1) : "0");
-        }
-      }
-
-      const settlingRadius = Math.abs(state.targetRadius - state.currentRadius) > 0.35;
-      const keepOrbiting = fine && (state.hovering || (state.full && settlingRadius));
-
-      if (keepOrbiting || settlingRadius) {
+      if (keepGoing) {
         rafId = requestAnimationFrame(tick);
-      } else if (!state.hovering && !state.full && state.currentRadius <= 0.35) {
-        state.currentRadius = 0;
+      } else if (!s.full && !interacting && s.currentRadius <= 0.5) {
+        s.currentRadius = 0;
         setShowFaceLayer(false);
       }
     };
@@ -162,7 +233,7 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
       }
     };
 
-    if (animState.current.full || animState.current.hovering) {
+    if (animState.current.full || animState.current.hovering || animState.current.touchDragging) {
       scheduleLoopRef.current();
     }
 
@@ -172,42 +243,112 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
     };
   }, []);
 
-  const updatePointerInSvg = useCallback((clientX: number, clientY: number) => {
+  const mapToSvg = useCallback((clientX: number, clientY: number) => {
     const svg = svgRef.current;
-    if (!svg) return;
+    if (!svg) return null;
     const rect = svg.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-
-    const svgX = ((clientX - rect.left) / rect.width) * 620;
-    const svgY = ((clientY - rect.top) / rect.height) * 1024;
-
-    animState.current.targetX = Math.max(0, Math.min(620, svgX));
-    animState.current.targetY = Math.max(0, Math.min(1024, svgY));
-    animState.current.hovering = true;
-    setShowFaceLayer(true);
-    if (!animState.current.full) {
-      animState.current.targetRadius = 138;
-    }
-    scheduleLoopRef.current();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const x = Math.max(0, Math.min(620, ((clientX - rect.left) / rect.width) * 620));
+    const y = Math.max(0, Math.min(1024, ((clientY - rect.top) / rect.height) * 1024));
+    return { x, y };
   }, []);
 
   const handlePointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse") return;
-    updatePointerInSvg(e.clientX, e.clientY);
-    for (let i = 0; i < TRAIL_COUNT; i++) {
-      animState.current.trail[i].x = animState.current.targetX;
-      animState.current.trail[i].y = animState.current.targetY;
+    const pt = mapToSvg(e.clientX, e.clientY);
+    if (!pt) return;
+    animState.current.targetX = pt.x;
+    animState.current.targetY = pt.y;
+    animState.current.headX = pt.x;
+    animState.current.headY = pt.y;
+    for (const d of animState.current.droplets) {
+      d.x = pt.x;
+      d.y = pt.y;
     }
+    animState.current.hovering = true;
+    setShowFaceLayer(true);
+    if (!animState.current.full) {
+      animState.current.targetRadius = 136;
+    }
+    scheduleLoopRef.current();
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse") return;
+    const pt = mapToSvg(e.clientX, e.clientY);
+    if (!pt) return;
+
+    touchMetaRef.current = {
+      downX: e.clientX,
+      downY: e.clientY,
+      moved: false,
+      scrollCanceled: false,
+    };
+
+    animState.current.targetX = pt.x;
+    animState.current.targetY = pt.y;
+    if (animState.current.currentRadius < 4) {
+      animState.current.headX = pt.x;
+      animState.current.headY = pt.y;
+      for (const d of animState.current.droplets) {
+        d.x = pt.x;
+        d.y = pt.y;
+      }
+    }
+    animState.current.touchDragging = true;
+    setShowFaceLayer(true);
+    if (!animState.current.full) {
+      animState.current.targetRadius = 148;
+    }
+    scheduleLoopRef.current();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse") return;
-    updatePointerInSvg(e.clientX, e.clientY);
+    if (e.pointerType === "mouse") {
+      const pt = mapToSvg(e.clientX, e.clientY);
+      if (!pt) return;
+      animState.current.targetX = pt.x;
+      animState.current.targetY = pt.y;
+      animState.current.hovering = true;
+      setShowFaceLayer(true);
+      if (!animState.current.full) {
+        animState.current.targetRadius = 136;
+      }
+      scheduleLoopRef.current();
+      return;
+    }
+
+    if (!animState.current.touchDragging || touchMetaRef.current.scrollCanceled) return;
+    const dx = Math.abs(e.clientX - touchMetaRef.current.downX);
+    const dy = Math.abs(e.clientY - touchMetaRef.current.downY);
+    if (dx > 10 || dy > 10) touchMetaRef.current.moved = true;
+
+    const pt = mapToSvg(e.clientX, e.clientY);
+    if (!pt) return;
+    animState.current.targetX = pt.x;
+    animState.current.targetY = pt.y;
+    scheduleLoopRef.current();
   };
 
-  const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse") return;
-    animState.current.hovering = false;
+  const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse") {
+      animState.current.hovering = false;
+      if (!animState.current.full) {
+        animState.current.targetRadius = 0;
+      }
+      scheduleLoopRef.current();
+      return;
+    }
+
+    const wasTap =
+      e.type === "pointerup" && !touchMetaRef.current.moved && !touchMetaRef.current.scrollCanceled;
+    animState.current.touchDragging = false;
+
+    if (wasTap && onToggleReveal) {
+      onToggleReveal();
+      return;
+    }
+
     if (!animState.current.full) {
       animState.current.targetRadius = 0;
     }
@@ -217,123 +358,40 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
   return (
     <div
       onPointerEnter={handlePointerEnter}
+      onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
+      onPointerUp={handlePointerUpOrCancel}
+      onPointerLeave={handlePointerUpOrCancel}
+      onPointerCancel={(e) => {
+        touchMetaRef.current.scrollCanceled = true;
+        handlePointerUpOrCancel(e);
+      }}
       className="relative h-[68svh] min-h-[440px] max-h-[640px] w-auto aspect-[620/1024] touch-pan-y select-none cursor-crosshair sm:h-[75svh] sm:max-h-[720px] lg:h-[min(82vh,690px)] lg:max-h-none"
-      aria-label="Interactive masked portrait of Mohammad Ayaan Ali — hover to reveal face"
+      aria-label="Interactive masked portrait of Mohammad Ayaan Ali — hover or touch to reveal face in liquid water"
     >
       <svg
         ref={svgRef}
         viewBox="0 0 620 1024"
         className="h-full w-full overflow-visible lg:drop-shadow-[0_22px_40px_rgba(20,20,19,0.16)]"
         role="img"
-        aria-label="Mohammad Ayaan Ali cyber-masked portrait with liquid face reveal"
+        aria-label="Mohammad Ayaan Ali cyber-masked portrait with liquid water face reveal"
       >
         <defs>
-          {hasFinePointer && (
-            <>
-              <filter
-                id={outerFilterId}
-                filterUnits="userSpaceOnUse"
-                x="-60"
-                y="-60"
-                width="740"
-                height="1144"
-              >
-                <feTurbulence
-                  type="fractalNoise"
-                  baseFrequency="0.016"
-                  numOctaves="2"
-                  seed="7"
-                  result="noise"
-                />
-                <feDisplacementMap
-                  in="SourceGraphic"
-                  in2="noise"
-                  scale="50"
-                  xChannelSelector="R"
-                  yChannelSelector="G"
-                  result="displaced"
-                />
-                <feGaussianBlur in="displaced" stdDeviation="2.5" />
-              </filter>
-
-              <filter
-                id={innerFilterId}
-                filterUnits="userSpaceOnUse"
-                x="-60"
-                y="-60"
-                width="740"
-                height="1144"
-              >
-                <feTurbulence
-                  type="fractalNoise"
-                  baseFrequency="0.016"
-                  numOctaves="2"
-                  seed="7"
-                  result="noise"
-                />
-                <feDisplacementMap
-                  in="SourceGraphic"
-                  in2="noise"
-                  scale="50"
-                  xChannelSelector="R"
-                  yChannelSelector="G"
-                  result="displaced"
-                />
-                <feGaussianBlur in="displaced" stdDeviation="1" />
-              </filter>
-            </>
-          )}
-
           <mask id={revealMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="620" height="1024">
             <rect x="0" y="0" width="620" height="1024" fill="black" />
-            <g filter={hasFinePointer ? `url(#${outerFilterId})` : undefined}>
-              {Array.from({ length: TRAIL_COUNT }).map((_, i) => (
-                <circle
-                  key={i}
-                  ref={(el) => {
-                    revealCirclesRef.current[i] = el;
-                  }}
-                  cx="295"
-                  cy="215"
-                  r="0"
-                  fill="white"
-                />
-              ))}
-            </g>
-          </mask>
-
-          <mask id={rimMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="620" height="1024">
-            <rect x="0" y="0" width="620" height="1024" fill="black" />
-            <g filter={hasFinePointer ? `url(#${innerFilterId})` : undefined}>
-              {Array.from({ length: TRAIL_COUNT }).map((_, i) => (
-                <circle
-                  key={`o-${i}`}
-                  ref={(el) => {
-                    rimOuterCirclesRef.current[i] = el;
-                  }}
-                  cx="295"
-                  cy="215"
-                  r="0"
-                  fill="white"
-                />
-              ))}
-            </g>
-            <g filter={hasFinePointer ? `url(#${innerFilterId})` : undefined}>
-              {Array.from({ length: TRAIL_COUNT }).map((_, i) => (
-                <circle
-                  key={`i-${i}`}
-                  ref={(el) => {
-                    rimInnerCirclesRef.current[i] = el;
-                  }}
-                  cx="295"
-                  cy="215"
-                  r="0"
-                  fill="black"
-                />
-              ))}
-            </g>
+            <path ref={liquidMaskPathRef} d="" fill="white" />
+            {Array.from({ length: DROPLET_COUNT }).map((_, i) => (
+              <circle
+                key={`dm-${i}`}
+                ref={(el) => {
+                  dropletMaskRefs.current[i] = el;
+                }}
+                cx="295"
+                cy="205"
+                r="0"
+                fill="white"
+              />
+            ))}
           </mask>
 
           <linearGradient id={rimGradId} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -364,7 +422,7 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
           preserveAspectRatio="xMidYMax meet"
         />
 
-        {/* Revealed Layer: Only mounted while active/animating to save mobile GPU/memory */}
+        {/* Revealed Real Face clipped through 60fps organic water wave contour */}
         {showFaceLayer && (
           <>
             <image
@@ -377,25 +435,49 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
               mask={`url(#${revealMaskId})`}
             />
 
-            {hasFinePointer && (
-              <rect
-                x="0"
-                y="0"
-                width="620"
-                height="1024"
-                fill={`url(#${rimGradId})`}
-                opacity="0.58"
-                mask={`url(#${rimMaskId})`}
+            {/* Luminous Water Surface Meniscus Rim (outer halo + crisp cyan-white crest) */}
+            <path
+              ref={liquidRimOuterRef}
+              d=""
+              fill="none"
+              stroke="#38BDF8"
+              strokeWidth="11"
+              strokeLinejoin="round"
+              opacity="0"
+              pointerEvents="none"
+            />
+            <path
+              ref={liquidRimCoreRef}
+              d=""
+              fill="none"
+              stroke={`url(#${rimGradId})`}
+              strokeWidth="3.2"
+              strokeLinejoin="round"
+              opacity="0"
+              pointerEvents="none"
+            />
+            {Array.from({ length: DROPLET_COUNT }).map((_, i) => (
+              <circle
+                key={`dr-${i}`}
+                ref={(el) => {
+                  dropletRimRefs.current[i] = el;
+                }}
+                cx="295"
+                cy="205"
+                r="0"
+                fill="none"
+                stroke="#38BDF8"
+                strokeWidth="2"
+                opacity="0"
                 pointerEvents="none"
               />
-            )}
+            ))}
           </>
         )}
 
         {/* Opening Biometric Cyber-Visor Laser Sweep & Target Lock Reticle */}
         {active && (
           <g clipPath={`url(#${maskClipId})`} pointerEvents="none">
-            {/* Full-armor laser scan curtain sweeping top -> bottom */}
             <g className="animate-cyber-scan-beam">
               <rect
                 x="90"
@@ -424,13 +506,11 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
               />
             </g>
 
-            {/* Optical Visor Targeting Brackets & Concentric Reticle Lock */}
             <g
               transform="translate(298 182)"
               style={{ transformOrigin: "298px 182px" }}
               className="animate-visor-lock"
             >
-              {/* Concentric optical ring around cyber visor */}
               <circle
                 r="74"
                 fill="none"
@@ -446,8 +526,6 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
                 strokeOpacity="0.72"
                 strokeWidth="1.4"
               />
-
-              {/* Four crisp corner targeting brackets */}
               <path
                 d="M-86 -34 V-52 H-64 M64 -52 H86 V-34 M-86 34 V52 H-64 M64 52 H86 V34"
                 fill="none"
@@ -456,8 +534,6 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-
-              {/* Horizontal optical alignment crosshair ticks */}
               <line x1="-102" y1="0" x2="-74" y2="0" stroke="#E0F2FE" strokeWidth="2" strokeLinecap="round" />
               <line x1="74" y1="0" x2="102" y2="0" stroke="#E0F2FE" strokeWidth="2" strokeLinecap="round" />
               <circle cx="0" cy="0" r="3" fill="#FFFFFF" />
