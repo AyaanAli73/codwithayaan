@@ -1,0 +1,642 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --paper: #F5F7FB;
+  --paper-elevated: #FFFFFF;
+  --paper-subtle: #EBF0F7;
+  --ink: #141413;
+  --ink-muted: #57544D;
+  --rule: #DCE3EE;
+  --art-coral: #F05D3B;
+  --art-cobalt: #2B59FF;
+  --art-saffron: #F6B93B;
+  --art-mint: #1D9A6C;
+  --art-lavender: #9B8AFB;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+/* Subtle architectural drafting dot grid */
+.bg-drafting-grid {
+  background-image: radial-gradient(circle at 1px 1px, rgba(20, 20, 19, 0.11) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+/* Subtle studio blueprint guide lines */
+.bg-studio-lines {
+  background-image:
+    linear-gradient(to right, rgba(20, 20, 19, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 20, 19, 0.035) 1px, transparent 1px);
+  background-size: 112px 112px;
+}
+
+/* Apple Liquid Glass Optical Button System (Snell's rim + chromatic bevel + spring bounce) */
+.btn-studio-primary,
+.btn-studio-outline,
+.btn-studio-circle,
+button.liquid-glass-chip,
+a.liquid-glass-chip {
+  cursor: pointer;
+}
+
+.btn-studio-primary,
+.btn-studio-outline,
+.btn-studio-circle,
+.liquid-glass-chip {
+  position: relative;
+  overflow: hidden;
+  border: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+  isolation: isolate;
+  transition:
+    transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.28s ease,
+    opacity 0.22s ease;
+}
+
+.btn-studio-primary > *,
+.btn-studio-outline > *,
+.btn-studio-circle > *,
+.liquid-glass-chip > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Soft cursor specular reflection on hover (no colored borders) */
+.btn-studio-primary::after,
+.btn-studio-outline::after,
+.btn-studio-circle::after,
+.liquid-glass-chip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--lg-o, 0);
+  transition: opacity 0.24s ease;
+  background: radial-gradient(
+    circle 84px at var(--lg-x, 30%) var(--lg-y, 20%),
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0.1) 46%,
+    transparent 74%
+  );
+}
+
+/* Primary & Active Elevated Crystal Liquid Glass (HTML drop-in recipe) */
+.btn-studio-primary {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.2));
+  -webkit-backdrop-filter: blur(2.5px) saturate(190%) contrast(1.06) brightness(1.08);
+  backdrop-filter: blur(2.5px) saturate(190%) contrast(1.06) brightness(1.08);
+  color: #0b1220;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.96),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 0 14px rgba(255, 255, 255, 0.24),
+    0 14px 32px -10px rgba(0, 0, 0, 0.28);
+}
+
+.btn-studio-primary:hover {
+  transform: scale(1.04);
+}
+
+.btn-studio-primary:active {
+  transform: scale(0.95, 0.92);
+}
+
+/* Crystal Clear Apple Liquid Glass Pill & Control Center Circles (exact HTML snippet) */
+.btn-studio-outline,
+.btn-studio-circle {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08));
+  -webkit-backdrop-filter: blur(2.5px) saturate(190%) contrast(1.06) brightness(1.08);
+  backdrop-filter: blur(2.5px) saturate(190%) contrast(1.06) brightness(1.08);
+  color: #0b1220;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.92),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 14px rgba(255, 255, 255, 0.18),
+    0 14px 32px -10px rgba(0, 0, 0, 0.28);
+}
+
+.btn-studio-outline:hover,
+.btn-studio-circle:hover {
+  transform: scale(1.04);
+}
+
+.btn-studio-outline:active,
+.btn-studio-circle:active {
+  transform: scale(0.95, 0.92);
+}
+
+/* Compact Clear Liquid Glass Chip (filters, tab selectors, badges, prompts) */
+.liquid-glass-chip {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.06));
+  -webkit-backdrop-filter: blur(2.5px) saturate(190%) contrast(1.06) brightness(1.08);
+  backdrop-filter: blur(2.5px) saturate(190%) contrast(1.06) brightness(1.08);
+  color: #0b1220;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.88),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 0 12px rgba(255, 255, 255, 0.15),
+    0 10px 24px -10px rgba(0, 0, 0, 0.22);
+}
+
+.liquid-glass-chip:hover {
+  transform: scale(1.04);
+}
+
+.liquid-glass-chip:active {
+  transform: scale(0.95, 0.92);
+}
+
+/* Floating Optical Glass Island Bar (Navbar split capsules & tab containers) */
+.liquid-glass-bar {
+  position: relative;
+  isolation: isolate;
+  border: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(248, 250, 253, 0.5));
+  -webkit-backdrop-filter: blur(14px) saturate(185%);
+  backdrop-filter: blur(14px) saturate(185%);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.96),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 14px rgba(255, 255, 255, 0.2),
+    0 14px 32px -10px rgba(0, 0, 0, 0.24);
+}
+
+/* Prevent nested backdrop-filter inside glass bars/drawers (avoids Chromium delayed blur pop) */
+.liquid-glass-bar .btn-studio-primary,
+.liquid-glass-bar .liquid-glass-chip,
+.liquid-glass-bar .btn-studio-circle,
+.apple-drawer-panel .btn-studio-primary,
+.apple-drawer-panel .liquid-glass-chip {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Mobile Floating Drawer Sheet — instant frosted legibility matching .apple-panel */
+.apple-drawer-panel {
+  position: relative;
+  background: rgba(248, 250, 253, 0.93);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 1px 1px 0 #FFFFFF,
+    inset -1px -1px 0 rgba(255, 255, 255, 0.55),
+    0 20px 44px -12px rgba(15, 23, 42, 0.26);
+}
+
+@keyframes drawer-slide-only {
+  from {
+    transform: translate3d(0, -10px, 0) scale(0.97);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-drawer-slide {
+  animation: drawer-slide-only 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Gliding Optical Water-Droplet Track + Elastic Gelatinous Stretch inside Navbar */
+.liquid-glass-lens-track {
+  position: absolute;
+  will-change: transform, width;
+  transition:
+    transform 0.48s cubic-bezier(0.28, 1.32, 0.44, 1),
+    width 0.48s cubic-bezier(0.28, 1.32, 0.44, 1),
+    opacity 0.2s ease;
+}
+
+.liquid-glass-lens {
+  border-radius: 9999px;
+  will-change: transform;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.68));
+  box-shadow:
+    inset 1.5px 1.5px 0 #FFFFFF,
+    inset -1px -1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 0 10px rgba(255, 255, 255, 0.42),
+    0 6px 16px -4px rgba(0, 0, 0, 0.16),
+    0 1px 3px rgba(0, 0, 0, 0.08);
+  transform-origin: center center;
+}
+
+@keyframes liquid-droplet-glide {
+  0% {
+    transform: scaleX(1) scaleY(1);
+  }
+  32% {
+    transform: scaleX(1.18) scaleY(0.84);
+  }
+  72% {
+    transform: scaleX(0.95) scaleY(1.06);
+  }
+  100% {
+    transform: scaleX(1) scaleY(1);
+  }
+}
+
+.liquid-glass-lens.is-gliding {
+  animation: liquid-droplet-glide 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gentle-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes signal-flow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes float-orb {
+  0% {
+    transform: translate(-50%, -50%) translate3d(0px, 0px, 0);
+  }
+  33% {
+    transform: translate(-50%, -50%) translate3d(4px, -6px, 0);
+  }
+  66% {
+    transform: translate(-50%, -50%) translate3d(-4px, 5px, 0);
+  }
+  100% {
+    transform: translate(-50%, -50%) translate3d(2px, -3px, 0);
+  }
+}
+
+.animate-slow-spin {
+  animation: gentle-spin 42s linear infinite;
+}
+
+.animate-signal-flow {
+  animation: signal-flow 1.1s linear infinite;
+}
+
+.animate-float-orb {
+  animation: float-orb var(--float-dur, 6s) ease-in-out var(--float-delay, 0s) infinite alternate;
+}
+
+@keyframes pop-card {
+  from {
+    opacity: 0;
+    transform: scale(0.86) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-pop-card {
+  animation: pop-card 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes stage-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-stage-enter {
+  animation: stage-enter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-orbit-cw {
+  animation: orbit-cw 14s linear infinite;
+}
+
+.animate-orbit-ccw {
+  animation: orbit-cw 18s linear infinite reverse;
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 34px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-hero-rise {
+  animation: hero-rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hero-text-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 48px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-hero-text-up {
+  animation: hero-text-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hero-art-bloom {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-hero-art-bloom {
+  animation: hero-art-bloom 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hero-camera {
+  from {
+    opacity: 0;
+    transform: scale(1.055);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-hero-camera {
+  animation: hero-camera 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes nav-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-nav-enter {
+  animation: nav-enter 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+@keyframes aperture-draw {
+  from {
+    stroke-dashoffset: 465;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-aperture-draw {
+  animation: aperture-draw 0.96s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes iris-ripple {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.72);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.85);
+  }
+}
+
+.animate-iris-ripple {
+  animation: iris-ripple 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes deck-flip {
+  from {
+    opacity: 0.4;
+    transform: translate3d(26px, 6px, 0) scale(0.96) rotate(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+.animate-deck-flip {
+  animation: deck-flip 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes visor-glint {
+  0% {
+    opacity: 0;
+    transform: translateY(-25px);
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(155px);
+  }
+}
+
+.animate-visor-glint {
+  animation: visor-glint 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.55s 1 both;
+}
+
+@keyframes rain-fall {
+  0% {
+    transform: translate3d(0, -14px, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(-8px, 34px, 0);
+    opacity: 0;
+  }
+}
+
+.animate-rain-fall {
+  animation: rain-fall 1.15s linear infinite;
+}
+
+@keyframes steam-rise {
+  0% {
+    transform: translateY(4px) scaleX(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translateY(-4px) scaleX(1.15);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-10px) scaleX(0.95);
+    opacity: 0.15;
+  }
+}
+
+.animate-steam-rise {
+  animation: steam-rise 2.4s ease-in-out infinite;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-18deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-10deg);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stamp-slam 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes route-pulse {
+  0% {
+    transform: translateX(0px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(92px);
+    opacity: 0;
+  }
+}
+
+.animate-route-pulse {
+  animation: route-pulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-slow-spin,
+  .animate-signal-flow,
+  .animate-float-orb,
+  .animate-pop-card,
+  .animate-stage-enter,
+  .animate-orbit-cw,
+  .animate-orbit-ccw,
+  .animate-hero-rise,
+  .animate-hero-text-up,
+  .animate-hero-art-bloom,
+  .animate-deck-flip,
+  .animate-visor-glint,
+  .animate-rain-fall,
+  .animate-steam-rise {
+    animation: none;
+  }
+  .animate-stamp-slam,
+  .animate-route-pulse,
+  .animate-drawer-slide,
+  .animate-hero-camera,
+  .animate-nav-enter,
+  .animate-aperture-draw,
+  .animate-iris-ripple {
+    animation: none;
+  }
+  .btn-studio-primary,
+  .btn-studio-outline,
+  .btn-studio-circle,
+  .liquid-glass-chip,
+  .liquid-glass-lens-track {
+    transition: none;
+  }
+  .liquid-glass-lens.is-gliding {
+    animation: none;
+  }
+}
