@@ -63,7 +63,6 @@ function NavShapeIcon({
  *   leaving the center viewport wide open while scrolling.
  */
 export default function Navbar() {
-  const [scrollProgress, setScrollProgress] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("#work");
@@ -71,6 +70,7 @@ export default function Navbar() {
   const [introReady, setIntroReady] = useState(false);
   const [lensStyle, setLensStyle] = useState({ left: 0, width: 0, opacity: 0 });
   const [isGliding, setIsGliding] = useState(false);
+  const progressCircleRef = useRef<SVGCircleElement | null>(null);
   const tabListRef = useRef<HTMLUListElement | null>(null);
   const tabItemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const manualLockUntilRef = useRef(0);
@@ -97,17 +97,38 @@ export default function Navbar() {
     };
   }, []);
 
+  const ringR = 14;
+  const ringC = 2 * Math.PI * ringR;
+
   useEffect(() => {
-    const onScroll = () => {
+    let rafId = 0;
+
+    const updateScroll = () => {
+      rafId = 0;
       const y = window.scrollY;
-      setScrolled(y > 72);
+      const nextScrolled = y > 72;
+      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
+
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      setScrollProgress(docHeight > 0 ? Math.min(100, Math.max(0, (y / docHeight) * 100)) : 0);
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (y / docHeight) * 100)) : 0;
+      if (progressCircleRef.current) {
+        progressCircleRef.current.style.strokeDashoffset = String(ringC - (pct / 100) * ringC);
+      }
     };
-    onScroll();
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(updateScroll);
+      }
+    };
+
+    updateScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [ringC]);
 
   useEffect(() => {
     const ids = NAV_LINKS.map((l) => l.href.replace("#", ""));
@@ -205,10 +226,6 @@ export default function Navbar() {
   );
   const activeBadge = NAV_SHAPES[activeIdx] ?? NAV_SHAPES[0];
 
-  const ringR = 14;
-  const ringC = 2 * Math.PI * ringR;
-  const ringOffset = ringC - (scrollProgress / 100) * ringC;
-
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 pointer-events-none transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -249,6 +266,7 @@ export default function Navbar() {
                   strokeWidth="2"
                 />
                 <circle
+                  ref={progressCircleRef}
                   cx="16"
                   cy="16"
                   r={ringR}
@@ -257,8 +275,8 @@ export default function Navbar() {
                   strokeWidth="2.2"
                   strokeLinecap="round"
                   strokeDasharray={ringC}
-                  strokeDashoffset={ringOffset}
-                  className="transition-[stroke-dashoffset,stroke] duration-150"
+                  strokeDashoffset={ringC}
+                  className="transition-[stroke] duration-150"
                 />
               </svg>
               <span

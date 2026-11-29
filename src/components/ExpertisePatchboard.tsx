@@ -345,16 +345,12 @@ export default function ExpertisePatchboard() {
               })}
             </div>
 
-            {/* IN-STAGE MORPHING INSPECTOR CARD (Opens right inside the Floating Arena on tap!) */}
-            <div
-              className={`absolute inset-0 z-30 flex items-center justify-center p-3 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                mobileInspectedModule
-                  ? "bg-[#141413]/28 backdrop-blur-[2px] opacity-100 pointer-events-auto"
-                  : "bg-transparent opacity-0 pointer-events-none"
-              }`}
-              onClick={() => setMobileInspectedId(null)}
-            >
-              {mobileInspectedModule && mobileDial && (
+            {/* IN-STAGE MORPHING INSPECTOR CARD (Only mounted when inspecting a skill so zero idle blur layer hurts scroll FPS) */}
+            {mobileInspectedModule && mobileDial && (
+              <div
+                className="animate-stage-enter absolute inset-0 z-30 flex items-center justify-center bg-[#141413]/30 p-3 backdrop-blur-[2px]"
+                onClick={() => setMobileInspectedId(null)}
+              >
                 <div
                   key={mobileInspectedModule.id}
                   onClick={(e) => e.stopPropagation()}
@@ -491,8 +487,8 @@ export default function ExpertisePatchboard() {
                     </div>
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </ScrollReveal>
 

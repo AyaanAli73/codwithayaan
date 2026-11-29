@@ -314,6 +314,7 @@ a.liquid-glass-chip {
 }
 
 .animate-float-orb {
+  will-change: transform;
   animation: float-orb var(--float-dur, 6s) ease-in-out var(--float-delay, 0s) infinite alternate;
 }
 
@@ -482,25 +483,76 @@ a.liquid-glass-chip {
   animation: deck-flip 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes visor-glint {
+@keyframes cyber-scan-beam {
   0% {
     opacity: 0;
-    transform: translateY(-25px);
+    transform: translate3d(0, -140px, 0);
   }
-  20% {
-    opacity: 0.85;
+  12% {
+    opacity: 0.95;
   }
-  80% {
-    opacity: 0.85;
+  78% {
+    opacity: 0.92;
   }
   100% {
     opacity: 0;
-    transform: translateY(155px);
+    transform: translate3d(0, 620px, 0);
   }
 }
 
-.animate-visor-glint {
-  animation: visor-glint 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.55s 1 both;
+.animate-cyber-scan-beam {
+  animation: cyber-scan-beam 1.55s cubic-bezier(0.25, 0.9, 0.35, 1) 0.12s 1 both;
+}
+
+@keyframes visor-lock {
+  0% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  38% {
+    transform: scale(1.02);
+  }
+  74% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.animate-visor-lock {
+  animation: visor-lock 1.45s cubic-bezier(0.22, 1, 0.36, 1) 0.22s 1 both;
+}
+
+/* Mobile GPU optimization: eliminate heavy multi-pass backdrop filters during touch scrolling */
+@media (max-width: 767px) {
+  .btn-studio-primary {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.84), rgba(248, 250, 253, 0.62));
+  }
+  .btn-studio-outline,
+  .btn-studio-circle {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(248, 250, 253, 0.54));
+  }
+  .liquid-glass-chip {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(248, 250, 253, 0.72));
+  }
+  .liquid-glass-bar {
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    background: rgba(248, 250, 253, 0.88);
+  }
 }
 
 @keyframes rain-fall {
@@ -615,7 +667,8 @@ a.liquid-glass-chip {
   .animate-hero-text-up,
   .animate-hero-art-bloom,
   .animate-deck-flip,
-  .animate-visor-glint,
+  .animate-cyber-scan-beam,
+  .animate-visor-lock,
   .animate-rain-fall,
   .animate-steam-rise {
     animation: none;

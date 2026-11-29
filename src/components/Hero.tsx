@@ -54,27 +54,27 @@ export default function Hero() {
         <div className="relative flex flex-col items-center">
           {/* Portrait + Giant Backdrop Title Wrapper */}
           <div className="relative flex w-full items-end justify-center">
-            {/* Giant Full-Viewport Cinematic Backdrop Typography passing cleanly BEHIND the portrait with subtle DoF */}
+            {/* Giant Full-Viewport Cinematic Backdrop Typography passing cleanly BEHIND the portrait */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-[44%] z-0 w-[98vw] -translate-x-1/2 -translate-y-1/2 text-center blur-[1.1px] select-none lg:top-[45%]"
+              className="pointer-events-none absolute left-1/2 top-[23%] z-0 w-[98vw] -translate-x-1/2 -translate-y-1/2 text-center select-none sm:top-[32%] md:blur-[1.1px] lg:top-[45%]"
             >
               <div
-                className={`${introReady ? "animate-hero-text-up" : "opacity-0"} font-display text-[clamp(2.8rem,9.8vw,9rem)] font-extrabold leading-[0.84] tracking-[-0.045em] text-[#141413] uppercase`}
+                className={`${introReady ? "animate-hero-text-up" : "opacity-0"} font-display text-[clamp(3.15rem,13.6vw,9rem)] font-extrabold leading-[0.84] tracking-[-0.045em] text-[#141413] uppercase`}
                 style={{ animationDelay: "60ms" }}
               >
                 Mohammad
               </div>
               <div
-                className={`${introReady ? "animate-hero-text-up" : "opacity-0"} font-display text-[clamp(3.6rem,13.8vw,13.2rem)] font-extrabold leading-[0.82] tracking-[-0.055em] text-[#141413] uppercase whitespace-nowrap`}
+                className={`${introReady ? "animate-hero-text-up" : "opacity-0"} font-display text-[clamp(3.9rem,17.4vw,13.2rem)] font-extrabold leading-[0.82] tracking-[-0.055em] text-[#141413] uppercase whitespace-nowrap`}
                 style={{ animationDelay: "150ms" }}
               >
                 Ayaan Ali
               </div>
               <div
-                className={`${introReady ? "animate-hero-text-up" : "opacity-0"} mt-2 hidden font-display text-[clamp(1.6rem,4.6vw,4.1rem)] font-bold tracking-[0.14em] uppercase sm:block`}
+                className={`${introReady ? "animate-hero-text-up" : "opacity-0"} mt-2 font-display text-[clamp(1rem,4.7vw,4.1rem)] font-bold tracking-[0.12em] uppercase sm:tracking-[0.14em]`}
                 style={{
-                  WebkitTextStroke: "1.8px rgba(20, 20, 19, 0.45)",
+                  WebkitTextStroke: "1.4px rgba(20, 20, 19, 0.52)",
                   color: "transparent",
                   animationDelay: "240ms",
                 }}
@@ -83,7 +83,7 @@ export default function Hero() {
               </div>
             </div>
 
-            {/* Dead-Center Cutout Portrait (z-10 sits cleanly IN FRONT of giant text) */}
+            {/* Dead-Center Cutout Portrait (touches bottom edge seamlessly on both mobile & desktop) */}
             <div
               className={`${introReady ? "animate-hero-rise" : "opacity-0"} relative z-10 flex justify-center`}
               style={{ animationDelay: "120ms" }}
@@ -177,9 +177,13 @@ export default function Hero() {
             </div>
           </div>
 
-          {/* MOBILE / TABLET CONTROLS cleanly below Portrait */}
+          {/* MOBILE / TABLET FLOATING DOCK over bottom edge so portrait touches screen bottom flush */}
           <div
-            className={`${introReady ? "animate-hero-rise" : "opacity-0"} relative z-30 flex w-full flex-col items-center gap-3.5 pb-7 pt-3 lg:hidden`}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-[-16px] bottom-0 z-20 h-44 bg-gradient-to-t from-[#F5F7FB]/85 via-[#F5F7FB]/35 to-transparent lg:hidden"
+          />
+          <div
+            className={`${introReady ? "animate-hero-rise" : "opacity-0"} absolute inset-x-0 bottom-5 z-30 flex flex-col items-center gap-2.5 sm:bottom-7 sm:gap-3 lg:hidden`}
             style={{ animationDelay: "260ms" }}
           >
             <div className="liquid-glass-chip cursor-default inline-flex items-center gap-2 rounded-full px-3.5 py-1.5">

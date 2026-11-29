@@ -23,6 +23,8 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReducedMotion) return;
 
+    const isFinePointer = window.matchMedia("(pointer: fine)").matches;
+
     let targetX = 0;
     let targetY = 0;
     let currentX = 0;
@@ -30,32 +32,8 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
     let scrollY = window.scrollY;
     let rafId = 0;
 
-    const handlePointerMove = (e: PointerEvent) => {
-      const el = containerRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-      targetX = Math.max(-1, Math.min(1, nx));
-      targetY = Math.max(-1, Math.min(1, ny));
-    };
-
-    const handlePointerLeave = () => {
-      targetX = 0;
-      targetY = 0;
-    };
-
-    const handleScroll = () => {
-      scrollY = window.scrollY;
-    };
-
-    const animate = () => {
-      currentX += (targetX - currentX) * 0.075;
-      currentY += (targetY - currentY) * 0.075;
-
+    const applyTransforms = () => {
       const s = Math.min(scrollY, 900);
-
       if (layer1Ref.current) {
         layer1Ref.current.style.transform = `translate3d(${(currentX * 10).toFixed(2)}px, ${(currentY * 8 - s * 0.05).toFixed(2)}px, 0)`;
       }
@@ -68,19 +46,66 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
       if (layer4Ref.current) {
         layer4Ref.current.style.transform = `translate3d(${(currentX * -42).toFixed(2)}px, ${(currentY * -30 - s * 0.26).toFixed(2)}px, 0)`;
       }
+    };
 
-      rafId = requestAnimationFrame(animate);
+    const tick = () => {
+      rafId = 0;
+      if (isFinePointer) {
+        currentX += (targetX - currentX) * 0.085;
+        currentY += (targetY - currentY) * 0.085;
+      } else {
+        currentX = 0;
+        currentY = 0;
+      }
+
+      applyTransforms();
+
+      if (isFinePointer && (Math.abs(targetX - currentX) > 0.002 || Math.abs(targetY - currentY) > 0.002)) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const scheduleTick = () => {
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!isFinePointer || e.pointerType !== "mouse") return;
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      targetX = Math.max(-1, Math.min(1, nx));
+      targetY = Math.max(-1, Math.min(1, ny));
+      scheduleTick();
+    };
+
+    const handlePointerLeave = () => {
+      targetX = 0;
+      targetY = 0;
+      scheduleTick();
+    };
+
+    const handleScroll = () => {
+      scrollY = window.scrollY;
+      if (scrollY < window.innerHeight + 160) {
+        scheduleTick();
+      }
     };
 
     const container = containerRef.current;
-    container?.addEventListener("pointermove", handlePointerMove, { passive: true });
-    container?.addEventListener("pointerleave", handlePointerLeave, { passive: true });
+    if (isFinePointer) {
+      container?.addEventListener("pointermove", handlePointerMove, { passive: true });
+      container?.addEventListener("pointerleave", handlePointerLeave, { passive: true });
+    }
     window.addEventListener("scroll", handleScroll, { passive: true });
 
-    rafId = requestAnimationFrame(animate);
+    applyTransforms();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
       container?.removeEventListener("pointermove", handlePointerMove);
       container?.removeEventListener("pointerleave", handlePointerLeave);
       window.removeEventListener("scroll", handleScroll);
@@ -107,8 +132,8 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
         }}
       />
 
-      {/* LAYER 1 (FAR): Central Bauhaus Arch Backdrop & Compass Rings — soft cinematic DoF */}
-      <div ref={layer1Ref} className="absolute inset-0 blur-[3.5px] opacity-90 will-change-transform">
+      {/* LAYER 1 (FAR): Central Bauhaus Arch Backdrop & Compass Rings — soft DoF on desktop only for zero mobile GPU lag */}
+      <div ref={layer1Ref} className="absolute inset-0 opacity-85 md:blur-[3.5px] md:opacity-90 will-change-transform">
         <svg
           className="absolute left-1/2 top-[10%] h-[420px] w-[580px] -translate-x-1/2 sm:top-[12%] sm:h-[680px] sm:w-[980px]"
           viewBox="0 0 980 680"
@@ -158,8 +183,8 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
         </svg>
       </div>
 
-      {/* LAYER 2 (MIDGROUND): Colorful SVG Pattern Fills — gentle lens softness */}
-      <div ref={layer2Ref} className="absolute inset-0 blur-[1.6px] will-change-transform">
+      {/* LAYER 2 (MIDGROUND): Colorful SVG Pattern Fills — gentle lens softness on md+ */}
+      <div ref={layer2Ref} className="absolute inset-0 md:blur-[1.6px] will-change-transform">
         <svg
           className="absolute left-1/2 top-[6%] h-[430px] w-[660px] -translate-x-1/2 opacity-80 sm:top-[8%] sm:h-[700px] sm:w-[1140px] lg:opacity-95"
           viewBox="0 0 1140 700"
