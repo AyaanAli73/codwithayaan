@@ -88,11 +88,7 @@ export default function Hero() {
               className={`${introReady ? "animate-hero-rise" : "opacity-0"} relative z-10 flex justify-center`}
               style={{ animationDelay: "120ms" }}
             >
-              <PortraitReveal
-                fullReveal={fullReveal}
-                active={introReady}
-                onToggleReveal={() => setFullReveal((prev) => !prev)}
-              />
+              <PortraitReveal fullReveal={fullReveal} active={introReady} />
             </div>
           </div>
 
