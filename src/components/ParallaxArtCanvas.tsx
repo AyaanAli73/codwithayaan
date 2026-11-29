@@ -132,8 +132,8 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
         }}
       />
 
-      {/* LAYER 1 (FAR): Central Bauhaus Arch Backdrop & Compass Rings — soft DoF on desktop only for zero mobile GPU lag */}
-      <div ref={layer1Ref} className="absolute inset-0 opacity-85 md:blur-[3.5px] md:opacity-90 will-change-transform">
+      {/* LAYER 1 (FAR): Central Bauhaus Arch Backdrop & Compass Rings — soft cinematic DoF */}
+      <div ref={layer1Ref} className="absolute inset-0 opacity-85 blur-[2.8px] md:blur-[3.5px] md:opacity-90 will-change-transform">
         <svg
           className="absolute left-1/2 top-[10%] h-[420px] w-[580px] -translate-x-1/2 sm:top-[12%] sm:h-[680px] sm:w-[980px]"
           viewBox="0 0 980 680"
@@ -183,8 +183,8 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
         </svg>
       </div>
 
-      {/* LAYER 2 (MIDGROUND): Colorful SVG Pattern Fills — gentle lens softness on md+ */}
-      <div ref={layer2Ref} className="absolute inset-0 md:blur-[1.6px] will-change-transform">
+      {/* LAYER 2 (MIDGROUND): Colorful SVG Pattern Fills — gentle lens softness */}
+      <div ref={layer2Ref} className="absolute inset-0 blur-[1.2px] md:blur-[1.6px] will-change-transform">
         <svg
           className="absolute left-1/2 top-[6%] h-[430px] w-[660px] -translate-x-1/2 opacity-80 sm:top-[8%] sm:h-[700px] sm:w-[1140px] lg:opacity-95"
           viewBox="0 0 1140 700"

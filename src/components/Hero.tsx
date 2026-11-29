@@ -57,7 +57,7 @@ export default function Hero() {
             {/* Giant Full-Viewport Cinematic Backdrop Typography passing cleanly BEHIND the portrait */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-[23%] z-0 w-[98vw] -translate-x-1/2 -translate-y-1/2 text-center select-none sm:top-[32%] md:blur-[1.1px] lg:top-[45%]"
+              className="pointer-events-none absolute left-1/2 top-[23%] z-0 w-[98vw] -translate-x-1/2 -translate-y-1/2 text-center blur-[1.1px] select-none sm:top-[32%] lg:top-[45%]"
             >
               <div
                 className={`${introReady ? "animate-hero-text-up" : "opacity-0"} font-display text-[clamp(3.15rem,13.6vw,9rem)] font-extrabold leading-[0.84] tracking-[-0.045em] text-[#141413] uppercase`}
