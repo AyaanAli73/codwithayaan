@@ -1,9 +1,9 @@
-"use client";
+import dynamic from "next/dynamic";
 
-import AboutStudio from "./AboutStudio";
-import ContactStudio from "./ContactStudio";
-import ExpertisePatchboard from "./ExpertisePatchboard";
-import SelectedWorkUnique from "./SelectedWorkUnique";
+const SelectedWorkUnique = dynamic(() => import("./SelectedWorkUnique"));
+const ExpertisePatchboard = dynamic(() => import("./ExpertisePatchboard"));
+const AboutStudio = dynamic(() => import("./AboutStudio"));
+const ContactStudio = dynamic(() => import("./ContactStudio"));
 
 export default function PortfolioSections() {
   return (

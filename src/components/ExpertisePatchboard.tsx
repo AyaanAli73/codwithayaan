@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Cpu, RefreshCw, X } from "lucide-react";
 import { BuildMode, STACK_MODULES, StackColumn, StackModule } from "@/data/portfolio";
+import { useInViewport, useViewportLayout } from "@/hooks/useViewportOptimize";
 import ScrollReveal from "./ScrollReveal";
 
 const BUILD_MODES: { id: BuildMode; label: string; color: string }[] = [
@@ -61,6 +62,10 @@ interface Cable {
  *   cables side-by-side with the Bauhaus metrology readout.
  */
 export default function ExpertisePatchboard() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const inView = useInViewport(sectionRef, "200px", false);
+  const layout = useViewportLayout(768);
+
   const [activeId, setActiveId] = useState<string>("nextjs");
   const [buildMode, setBuildMode] = useState<BuildMode>("all");
   const [mobileInspectedId, setMobileInspectedId] = useState<string | null>(null);
@@ -168,10 +173,12 @@ export default function ExpertisePatchboard() {
   }, []);
 
   useLayoutEffect(() => {
+    if (layout === "mobile") return;
     computeCables();
-  }, [computeCables, buildMode]);
+  }, [computeCables, buildMode, layout, inView]);
 
   useEffect(() => {
+    if (layout === "mobile") return;
     const board = boardRef.current;
     if (!board) return;
     const ro = new ResizeObserver(() => computeCables());
@@ -181,7 +188,7 @@ export default function ExpertisePatchboard() {
       ro.disconnect();
       window.removeEventListener("resize", computeCables);
     };
-  }, [computeCables]);
+  }, [computeCables, layout]);
 
   const handleModeSelect = (mode: BuildMode) => {
     setBuildMode(mode);
@@ -218,7 +225,12 @@ export default function ExpertisePatchboard() {
   const mobileDial = mobileInspectedModule ? renderDialValues(mobileInspectedModule) : null;
 
   return (
-    <section id="expertise" className="border-b border-[#DCE3EE] bg-[#EBF0F7]/75 py-16 sm:py-24 lg:py-28">
+    <section
+      ref={sectionRef}
+      id="expertise"
+      data-paused={!inView ? "true" : "false"}
+      className="cv-auto border-b border-[#DCE3EE] bg-[#EBF0F7]/75 py-16 sm:py-24 lg:py-28"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-8">
         {/* HEADER + ARCHITECTURE MODE SWITCHER */}
         <ScrollReveal>
@@ -260,6 +272,7 @@ export default function ExpertisePatchboard() {
         </ScrollReveal>
 
         {/* MOBILE FLOATING SKILL BALLS ARENA (< md ONLY — ZERO SCROLL, NO HORIZONTAL CAROUSEL) */}
+        {layout !== "desktop" && (
         <ScrollReveal delayMs={100} variant="scale" className="mt-8 md:hidden">
           <div className="relative h-[440px] w-full overflow-hidden rounded-3xl border-2 border-[#141413] bg-[#F5F7FB] shadow-[6px_6px_0_#141413]">
             {/* Drafting Grid + Subtle Radar Rings */}
@@ -491,8 +504,10 @@ export default function ExpertisePatchboard() {
             )}
           </div>
         </ScrollReveal>
+        )}
 
         {/* DESKTOP / TABLET DUAL-PANE SIGNAL PATCHBOARD + METROLOGY READOUT (md+) */}
+        {layout !== "mobile" && (
         <ScrollReveal delayMs={120} className="mt-10 hidden md:grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
           {/* LEFT 8 COLS: INTERACTIVE SIGNAL PATCHBOARD */}
           <div
@@ -742,6 +757,7 @@ export default function ExpertisePatchboard() {
             </div>
           </aside>
         </ScrollReveal>
+        )}
       </div>
     </section>
   );

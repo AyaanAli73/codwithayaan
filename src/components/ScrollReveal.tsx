@@ -21,6 +21,7 @@ export default function ScrollReveal({
 }: ScrollRevealProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -29,32 +30,31 @@ export default function ScrollReveal({
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReducedMotion) {
       setVisible(true);
+      setSettled(true);
       return;
     }
 
-    // Reveal immediately if already within or above the current viewport (e.g., anchor jump)
-    const rect = el.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.96) {
-      setVisible(true);
-      return;
-    }
-
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
+          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight * 0.96) {
             setVisible(true);
+            settleTimer = setTimeout(() => setSettled(true), 760 + delayMs);
             observer.disconnect();
             break;
           }
         }
       },
-      { threshold: 0.08, rootMargin: "0px 0px -40px 0px" }
+      { threshold: 0.05, rootMargin: "0px 0px -30px 0px" }
     );
 
     observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+    return () => {
+      observer.disconnect();
+      if (settleTimer) clearTimeout(settleTimer);
+    };
+  }, [delayMs]);
 
   const hiddenTransform =
     variant === "scale"
@@ -68,10 +68,10 @@ export default function ScrollReveal({
   return (
     <div
       ref={ref}
-      style={{ transitionDelay: visible ? `${delayMs}ms` : "0ms" }}
-      className={`transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform] ${
-        visible ? shownTransform : hiddenTransform
-      } ${className}`}
+      style={{ transitionDelay: visible && !settled ? `${delayMs}ms` : "0ms" }}
+      className={`transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        settled ? "" : "will-change-[opacity,transform]"
+      } ${visible ? shownTransform : hiddenTransform} ${className}`}
     >
       {children}
     </div>

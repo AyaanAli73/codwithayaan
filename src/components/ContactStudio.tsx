@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PROFILE } from "@/data/portfolio";
+import { useInViewport } from "@/hooks/useViewportOptimize";
 import ScrollReveal from "./ScrollReveal";
 
 type InquiryType =
@@ -52,6 +53,9 @@ const QUICK_PROMPTS = [
  *   animated ink dispatch seal, live brief preview, and direct contact stub.
  */
 export default function ContactStudio() {
+  const footerRef = useRef<HTMLElement>(null);
+  const inView = useInViewport(footerRef, "200px", false);
+
   const [inquiry, setInquiry] = useState<InquiryType>("Full-Stack Web App");
   const [timelineIdx, setTimelineIdx] = useState<number>(1);
   const [senderName, setSenderName] = useState("");
@@ -109,7 +113,12 @@ export default function ContactStudio() {
   };
 
   return (
-    <footer id="contact" className="bg-[#EBF0F7]/80 pt-16 pb-10 sm:pt-24 sm:pb-12">
+    <footer
+      ref={footerRef}
+      id="contact"
+      data-paused={!inView ? "true" : "false"}
+      className="cv-auto bg-[#EBF0F7]/80 pt-16 pb-10 sm:pt-24 sm:pb-12"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-8">
         {/* SECTION HEADER */}
         <ScrollReveal>
@@ -553,7 +562,7 @@ export default function ContactStudio() {
         {/* BOTTOM FOOTER LINE */}
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t-[1.5px] border-[#141413]/20 pt-6 text-xs text-[#57544D] sm:flex-row sm:items-center">
           <p className="font-mono-tech">
-            © {new Date().getFullYear()} {PROFILE.name} · {PROFILE.location}
+            © {new Date().getFullYear()} {PROFILE.name} · Code With Ayaan (codewithayaan) · {PROFILE.location}
           </p>
 
           <a

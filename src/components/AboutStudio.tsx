@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Briefcase,
   CloudRain,
@@ -14,6 +14,7 @@ import {
   Sun,
 } from "lucide-react";
 import { JOURNEY, PROFILE } from "@/data/portfolio";
+import { useInViewport } from "@/hooks/useViewportOptimize";
 import ScrollReveal from "./ScrollReveal";
 
 interface Chapter {
@@ -155,6 +156,9 @@ const MILESTONES: MilestoneStop[] = [
  * - Right Bottom: Kinetic Career Milestone Ruler (2023 -> 2025 -> 2026 -> 2027)
  */
 export default function AboutStudio() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const inView = useInViewport(sectionRef, "200px", false);
+
   const [flipped, setFlipped] = useState(false);
   const [chapterId, setChapterId] = useState<string>(CHAPTERS[0].id);
   const [deskMood, setDeskMood] = useState<DeskMood>("rain");
@@ -177,9 +181,10 @@ export default function AboutStudio() {
       }
     };
     updateClock();
+    if (!inView) return;
     const timer = setInterval(updateClock, 30000);
     return () => clearInterval(timer);
-  }, []);
+  }, [inView]);
 
   const activeChapter = CHAPTERS.find((c) => c.id === chapterId) ?? CHAPTERS[0];
   const activeSpot = DESK_HOTSPOTS.find((s) => s.id === activeSpotId) ?? DESK_HOTSPOTS[0];
@@ -193,7 +198,12 @@ export default function AboutStudio() {
       : "#182235";
 
   return (
-    <section id="about" className="border-b border-[#DCE3EE] bg-[#F5F7FB] py-16 sm:py-24 lg:py-28">
+    <section
+      ref={sectionRef}
+      id="about"
+      data-paused={!inView ? "true" : "false"}
+      className="cv-auto border-b border-[#DCE3EE] bg-[#F5F7FB] py-16 sm:py-24 lg:py-28"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-8">
         {/* SECTION HEADER */}
         <ScrollReveal>

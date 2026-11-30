@@ -21,6 +21,11 @@ export default function Preloader() {
     triggeredRef.current = true;
 
     document.documentElement.dataset.introReady = "1";
+    try {
+      sessionStorage.setItem("ayaan_intro_seen", "1");
+    } catch {
+      // Ignore storage access errors in private contexts
+    }
     window.dispatchEvent(new CustomEvent("ayaan:intro-reveal"));
 
     if (instant) {
@@ -31,19 +36,26 @@ export default function Preloader() {
     setPhase("splitting");
     doneTimerRef.current = setTimeout(() => {
       setPhase("done");
-    }, 840);
+    }, 500);
   }, []);
 
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion || window.scrollY > 120) {
+    let seenInSession = false;
+    try {
+      seenInSession = sessionStorage.getItem("ayaan_intro_seen") === "1";
+    } catch {
+      seenInSession = false;
+    }
+
+    if (reducedMotion || window.scrollY > 120 || Boolean(window.location.hash) || seenInSession) {
       startSplit(true);
       return;
     }
 
     let cancelled = false;
-    const minCadence = new Promise<void>((resolve) => setTimeout(resolve, 960));
-    const maxCap = new Promise<void>((resolve) => setTimeout(resolve, 1550));
+    const minCadence = new Promise<void>((resolve) => setTimeout(resolve, 320));
+    const maxCap = new Promise<void>((resolve) => setTimeout(resolve, 680));
 
     const preloadImage = (src: string) =>
       new Promise<void>((resolve) => {
@@ -54,18 +66,10 @@ export default function Preloader() {
         if (img.complete) resolve();
       });
 
-    const fontsReady =
-      typeof document !== "undefined" && document.fonts?.ready
-        ? document.fonts.ready.then(() => undefined).catch(() => undefined)
-        : Promise.resolve();
+    // Only wait on the primary above-the-fold WebP cutout; fonts swap non-blockingly
+    const maskReady = preloadImage("/images/ayaan-mask.webp");
 
-    const assetsReady = Promise.all([
-      preloadImage("/images/ayaan-mask.png"),
-      preloadImage("/images/ayaan-face.png"),
-      fontsReady,
-    ]);
-
-    Promise.all([minCadence, Promise.race([assetsReady, maxCap])]).then(() => {
+    Promise.all([minCadence, Promise.race([maskReady, maxCap])]).then(() => {
       if (!cancelled) startSplit(false);
     });
 
@@ -95,7 +99,7 @@ export default function Preloader() {
     >
       {/* TOP SHUTTER CURTAIN */}
       <div
-        className={`absolute inset-x-0 top-0 h-1/2 overflow-hidden bg-[#F5F7FB] transition-transform duration-[800ms] ease-[cubic-bezier(0.83,0,0.17,1)] ${
+        className={`absolute inset-x-0 top-0 h-1/2 overflow-hidden bg-[#F5F7FB] transition-transform duration-[480ms] ease-[cubic-bezier(0.83,0,0.17,1)] will-change-transform ${
           isSplitting ? "-translate-y-[104%]" : "translate-y-0"
         }`}
       >
@@ -115,7 +119,7 @@ export default function Preloader() {
 
       {/* BOTTOM SHUTTER CURTAIN */}
       <div
-        className={`absolute inset-x-0 bottom-0 h-1/2 overflow-hidden bg-[#F5F7FB] transition-transform duration-[800ms] ease-[cubic-bezier(0.83,0,0.17,1)] ${
+        className={`absolute inset-x-0 bottom-0 h-1/2 overflow-hidden bg-[#F5F7FB] transition-transform duration-[480ms] ease-[cubic-bezier(0.83,0,0.17,1)] will-change-transform ${
           isSplitting ? "translate-y-[104%]" : "translate-y-0"
         }`}
       >

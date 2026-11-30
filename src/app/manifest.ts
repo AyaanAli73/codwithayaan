@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Ayaan Ali (Mohammad Ayaan Ali) — Portfolio",
-    short_name: "Ayaan Ali",
+    name: "Code With Ayaan (codewithayaan) — Mohammad Ayaan Ali Portfolio",
+    short_name: "codewithayaan",
     description:
-      "Full Stack Developer in Jodhpur, Rajasthan crafting Next.js applications, SaaS platforms, and 3D WebGL projects.",
+      "Code With Ayaan (codewithayaan) — Official portfolio of Mohammad Ayaan Ali (Ayaan Ali), Full Stack Developer in Jodhpur, Rajasthan crafting Next.js apps, SaaS platforms, and 3D WebGL projects.",
     start_url: "/",
     display: "standalone",
     background_color: "#F5F7FB",

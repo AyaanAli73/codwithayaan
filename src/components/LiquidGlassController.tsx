@@ -11,6 +11,9 @@ const GLASS_SELECTOR =
  */
 export default function LiquidGlassController() {
   useEffect(() => {
+    // Skip cursor-specular listener completely on touch-only mobile devices
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+
     let activeEl: HTMLElement | null = null;
 
     const clearActive = () => {

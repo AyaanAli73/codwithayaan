@@ -29,12 +29,14 @@ export default function ProjectArtwork({ projectId, accent, highlight }: Project
     });
   };
 
+  const hasTilt = tilt.x !== 0 || tilt.y !== 0 || tilt.rx !== 0 || tilt.ry !== 0;
+
   return (
     <div
       onPointerMove={handleMove}
       onPointerLeave={() => setTilt({ x: 0, y: 0, rx: 0, ry: 0 })}
       className="relative h-52 w-full overflow-hidden border-b-[1.5px] border-[#141413] bg-[#F5F7FB] sm:h-64 md:h-72 select-none"
-      style={{ perspective: "900px" }}
+      style={hasTilt ? { perspective: "900px" } : undefined}
     >
       {/* Drafting Dot Grid */}
       <div className="absolute inset-0 bg-drafting-grid opacity-80" />
@@ -55,9 +57,13 @@ export default function ProjectArtwork({ projectId, accent, highlight }: Project
       <div
         key={projectId}
         className="animate-stage-enter relative z-10 flex h-full w-full items-center justify-center p-3 pb-10 transition-transform duration-300 ease-out sm:p-6"
-        style={{
-          transform: `translate3d(${tilt.x}px, ${tilt.y}px, 0) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-        }}
+        style={
+          hasTilt
+            ? {
+                transform: `translate3d(${tilt.x}px, ${tilt.y}px, 0) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              }
+            : undefined
+        }
       >
         {projectId === "nucleovision" && (
           <svg viewBox="0 0 420 220" className="h-full w-full max-w-[390px]" fill="none">

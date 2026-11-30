@@ -78,9 +78,18 @@ export default function Navbar() {
   const prevSectionRef = useRef(activeSection);
 
   useEffect(() => {
+    let seenInSession = false;
+    try {
+      seenInSession = sessionStorage.getItem("ayaan_intro_seen") === "1";
+    } catch {
+      seenInSession = false;
+    }
+
     if (
       document.documentElement.dataset.introReady === "1" ||
       window.scrollY > 120 ||
+      Boolean(window.location.hash) ||
+      seenInSession ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       setIntroReady(true);
@@ -89,7 +98,7 @@ export default function Navbar() {
 
     const onReveal = () => setIntroReady(true);
     window.addEventListener("ayaan:intro-reveal", onReveal, { once: true });
-    const safety = setTimeout(() => setIntroReady(true), 1750);
+    const safety = setTimeout(() => setIntroReady(true), 850);
 
     return () => {
       window.removeEventListener("ayaan:intro-reveal", onReveal);
@@ -102,6 +111,11 @@ export default function Navbar() {
 
   useEffect(() => {
     let rafId = 0;
+    let maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+    const measureMaxScroll = () => {
+      maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    };
 
     const updateScroll = () => {
       rafId = 0;
@@ -109,8 +123,7 @@ export default function Navbar() {
       const nextScrolled = y > 72;
       setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
 
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (y / docHeight) * 100)) : 0;
+      const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (y / maxScroll) * 100)) : 0;
       if (progressCircleRef.current) {
         progressCircleRef.current.style.strokeDashoffset = String(ringC - (pct / 100) * ringC);
       }
@@ -122,10 +135,22 @@ export default function Navbar() {
       }
     };
 
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measureMaxScroll();
+            onScroll();
+          })
+        : null;
+    ro?.observe(document.documentElement);
+
     updateScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", measureMaxScroll, { passive: true });
     return () => {
+      ro?.disconnect();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", measureMaxScroll);
       if (rafId) cancelAnimationFrame(rafId);
     };
   }, [ringC]);
@@ -185,7 +210,7 @@ export default function Navbar() {
   };
 
   useEffect(() => {
-    if (!dockActive) {
+    if (!dockActive || !window.matchMedia("(min-width: 768px)").matches) {
       prevSectionRef.current = activeSection;
       setIsGliding(false);
       return;

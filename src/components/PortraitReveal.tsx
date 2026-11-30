@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 const TRAIL_COUNT = 10;
+const MOBILE_TRAIL_COUNT = 5;
 
 interface TrailPoint {
   x: number;
@@ -20,8 +21,8 @@ interface PortraitRevealProps {
  * Renders Ayaan's cyber-masked portrait in front by default with an opening
  * biometric visor scan + reticle lock, and smoothly reveals the real-face
  * portrait inside the signature feTurbulence-displaced liquid wake with cyan rim.
- * Supports mouse hover on desktop and finger-drag tracking on mobile, while
- * pausing RAF + mask filters completely when idle.
+ * Uses WebP cutouts, lazy-prefetches the hidden face layer after hero reveal,
+ * halves SVG filter passes, and scales down trail density on coarse touch devices.
  */
 export default function PortraitReveal({ fullReveal, active = true }: PortraitRevealProps) {
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -34,12 +35,16 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
   const maskClipId = `portrait-mask-clip-${rawId}`;
 
   const [showFaceLayer, setShowFaceLayer] = useState(fullReveal);
+  const [fullSettled, setFullSettled] = useState(false);
+  const [isCoarse, setIsCoarse] = useState(false);
+  const [scanDone, setScanDone] = useState(false);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const revealCirclesRef = useRef<(SVGCircleElement | null)[]>([]);
   const rimOuterCirclesRef = useRef<(SVGCircleElement | null)[]>([]);
   const rimInnerCirclesRef = useRef<(SVGCircleElement | null)[]>([]);
   const scheduleLoopRef = useRef<() => void>(() => {});
+  const isCoarseRef = useRef(false);
 
   const animState = useRef({
     targetX: 295,
@@ -58,14 +63,55 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
   });
 
   useEffect(() => {
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    isCoarseRef.current = coarse;
+    setIsCoarse(coarse);
+  }, []);
+
+  // Warm the hidden real-face WebP lazily after the hero is active so initial load isn't contended
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    const warmFace = () => {
+      if (cancelled) return;
+      const img = new window.Image();
+      img.src = "/images/ayaan-face.webp";
+    };
+
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) {
+      const id = ric(warmFace, { timeout: 1500 });
+      return () => {
+        cancelled = true;
+        (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+      };
+    }
+    const t = setTimeout(warmFace, 700);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [active]);
+
+  // Cleanly unmount the one-shot opening scan laser overlay after it finishes
+  useEffect(() => {
+    if (!active || scanDone) return;
+    const t = setTimeout(() => setScanDone(true), 1950);
+    return () => clearTimeout(t);
+  }, [active, scanDone]);
+
+  useEffect(() => {
     animState.current.full = fullReveal;
     if (fullReveal) {
       setShowFaceLayer(true);
       animState.current.targetRadius = 960;
       scheduleLoopRef.current();
-    } else if (!animState.current.hovering) {
-      animState.current.targetRadius = 0;
-      scheduleLoopRef.current();
+    } else {
+      setFullSettled(false);
+      if (!animState.current.hovering) {
+        animState.current.targetRadius = 0;
+        scheduleLoopRef.current();
+      }
     }
   }, [fullReveal]);
 
@@ -81,8 +127,10 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
       const radiusEase = state.full ? 0.13 : state.hovering ? 0.18 : 0.1;
       state.currentRadius += (state.targetRadius - state.currentRadius) * radiusEase;
 
+      const activeCount = isCoarseRef.current ? MOBILE_TRAIL_COUNT : TRAIL_COUNT;
+
       if (prefersReducedMotion) {
-        for (let i = 0; i < TRAIL_COUNT; i++) {
+        for (let i = 0; i < activeCount; i++) {
           state.trail[i].x = state.targetX;
           state.trail[i].y = state.targetY;
           state.trail[i].vx = 0;
@@ -96,7 +144,7 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
         state.trail[0].vx = state.trail[0].x - prevHeadX;
         state.trail[0].vy = state.trail[0].y - prevHeadY;
 
-        for (let i = 1; i < TRAIL_COUNT; i++) {
+        for (let i = 1; i < activeCount; i++) {
           const prev = state.trail[i - 1];
           const curr = state.trail[i];
           const lag = Math.max(0.11, 0.36 - i * 0.026);
@@ -108,7 +156,7 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
       const speed = Math.hypot(state.trail[0].vx, state.trail[0].vy);
       const speedBoost = Math.min(28, speed * 0.9);
 
-      for (let i = 0; i < TRAIL_COUNT; i++) {
+      for (let i = 0; i < activeCount; i++) {
         const angle = state.time * (1.2 + i * 0.15) + i * 1.45;
         const lobeAmp = state.full || prefersReducedMotion ? 0 : i < 4 ? 16 : 8;
         const ox = Math.cos(angle) * lobeAmp;
@@ -143,10 +191,12 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
 
       const settling = Math.abs(state.targetRadius - state.currentRadius) > 0.35;
       const fullDone = state.full && state.currentRadius >= 954;
-      const keepGoing = (state.hovering && !prefersReducedMotion) || (settling && !fullDone);
+      const keepGoing = !fullDone && ((state.hovering && !prefersReducedMotion) || settling);
 
       if (keepGoing) {
         rafId = requestAnimationFrame(tick);
+      } else if (fullDone) {
+        setFullSettled(true);
       } else if (!state.hovering && !state.full && state.currentRadius <= 0.35) {
         state.currentRadius = 0;
         setShowFaceLayer(false);
@@ -256,107 +306,113 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
         aria-label="Mohammad Ayaan Ali cyber-masked portrait with liquid face reveal"
       >
         <defs>
-          <filter
-            id={outerFilterId}
-            filterUnits="userSpaceOnUse"
-            x="-60"
-            y="-60"
-            width="740"
-            height="1144"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.016"
-              numOctaves="2"
-              seed="7"
-              result="noise"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="noise"
-              scale="50"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="displaced"
-            />
-            <feGaussianBlur in="displaced" stdDeviation="2.5" />
-          </filter>
-
-          <filter
-            id={innerFilterId}
-            filterUnits="userSpaceOnUse"
-            x="-60"
-            y="-60"
-            width="740"
-            height="1144"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.016"
-              numOctaves="2"
-              seed="7"
-              result="noise"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="noise"
-              scale="50"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="displaced"
-            />
-            <feGaussianBlur in="displaced" stdDeviation="1" />
-          </filter>
-
-          <mask id={revealMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="620" height="1024">
-            <rect x="0" y="0" width="620" height="1024" fill="black" />
-            <g filter={`url(#${outerFilterId})`}>
-              {Array.from({ length: TRAIL_COUNT }).map((_, i) => (
-                <circle
-                  key={i}
-                  ref={(el) => {
-                    revealCirclesRef.current[i] = el;
-                  }}
-                  cx="295"
-                  cy="215"
-                  r="0"
-                  fill="white"
+          {showFaceLayer && (
+            <>
+              <filter
+                id={outerFilterId}
+                filterUnits="userSpaceOnUse"
+                x="-60"
+                y="-60"
+                width="740"
+                height="1144"
+              >
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency="0.016"
+                  numOctaves={isCoarse ? 1 : 2}
+                  seed="7"
+                  result="noise"
                 />
-              ))}
-            </g>
-          </mask>
+                <feDisplacementMap
+                  in="SourceGraphic"
+                  in2="noise"
+                  scale="50"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                  result="displaced"
+                />
+                <feGaussianBlur in="displaced" stdDeviation="2.5" />
+              </filter>
 
-          <mask id={rimMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="620" height="1024">
-            <rect x="0" y="0" width="620" height="1024" fill="black" />
-            <g filter={`url(#${innerFilterId})`}>
-              {Array.from({ length: TRAIL_COUNT }).map((_, i) => (
-                <circle
-                  key={`o-${i}`}
-                  ref={(el) => {
-                    rimOuterCirclesRef.current[i] = el;
-                  }}
-                  cx="295"
-                  cy="215"
-                  r="0"
-                  fill="white"
-                />
-              ))}
-            </g>
-            <g filter={`url(#${innerFilterId})`}>
-              {Array.from({ length: TRAIL_COUNT }).map((_, i) => (
-                <circle
-                  key={`i-${i}`}
-                  ref={(el) => {
-                    rimInnerCirclesRef.current[i] = el;
-                  }}
-                  cx="295"
-                  cy="215"
-                  r="0"
-                  fill="black"
-                />
-              ))}
-            </g>
-          </mask>
+              <mask id={revealMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="620" height="1024">
+                <rect x="0" y="0" width="620" height="1024" fill="black" />
+                <g filter={`url(#${outerFilterId})`}>
+                  {Array.from({ length: isCoarse ? MOBILE_TRAIL_COUNT : TRAIL_COUNT }).map((_, i) => (
+                    <circle
+                      key={i}
+                      ref={(el) => {
+                        revealCirclesRef.current[i] = el;
+                      }}
+                      cx="295"
+                      cy="215"
+                      r="0"
+                      fill="white"
+                    />
+                  ))}
+                </g>
+              </mask>
+
+              {!fullReveal && (
+                <>
+                  <filter
+                    id={innerFilterId}
+                    filterUnits="userSpaceOnUse"
+                    x="-60"
+                    y="-60"
+                    width="740"
+                    height="1144"
+                  >
+                    <feTurbulence
+                      type="fractalNoise"
+                      baseFrequency="0.016"
+                      numOctaves={isCoarse ? 1 : 2}
+                      seed="7"
+                      result="noise"
+                    />
+                    <feDisplacementMap
+                      in="SourceGraphic"
+                      in2="noise"
+                      scale="50"
+                      xChannelSelector="R"
+                      yChannelSelector="G"
+                      result="displaced"
+                    />
+                    <feGaussianBlur in="displaced" stdDeviation="1" />
+                  </filter>
+
+                  <mask id={rimMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="620" height="1024">
+                    <rect x="0" y="0" width="620" height="1024" fill="black" />
+                    <g filter={`url(#${innerFilterId})`}>
+                      {Array.from({ length: isCoarse ? MOBILE_TRAIL_COUNT : TRAIL_COUNT }).map((_, i) => (
+                        <circle
+                          key={`o-${i}`}
+                          ref={(el) => {
+                            rimOuterCirclesRef.current[i] = el;
+                          }}
+                          cx="295"
+                          cy="215"
+                          r="0"
+                          fill="white"
+                        />
+                      ))}
+                      {Array.from({ length: isCoarse ? MOBILE_TRAIL_COUNT : TRAIL_COUNT }).map((_, i) => (
+                        <circle
+                          key={`i-${i}`}
+                          ref={(el) => {
+                            rimInnerCirclesRef.current[i] = el;
+                          }}
+                          cx="295"
+                          cy="215"
+                          r="0"
+                          fill="black"
+                        />
+                      ))}
+                    </g>
+                  </mask>
+                </>
+              )}
+            </>
+          )}
 
           <linearGradient id={rimGradId} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#38BDF8" />
@@ -378,7 +434,7 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
 
         {/* Default Visible Front Layer: Cyber Mask Tactical Portrait */}
         <image
-          href="/images/ayaan-mask.png"
+          href="/images/ayaan-mask.webp"
           x="0"
           y="0"
           width="620"
@@ -390,31 +446,33 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
         {showFaceLayer && (
           <>
             <image
-              href="/images/ayaan-face.png"
+              href="/images/ayaan-face.webp"
               x="0"
               y="0"
               width="620"
               height="1024"
               preserveAspectRatio="xMidYMax meet"
-              mask={`url(#${revealMaskId})`}
+              mask={fullSettled ? undefined : `url(#${revealMaskId})`}
             />
 
             {/* Thin crisp cyan-white seam along organic reveal contour */}
-            <rect
-              x="0"
-              y="0"
-              width="620"
-              height="1024"
-              fill={`url(#${rimGradId})`}
-              opacity="0.58"
-              mask={`url(#${rimMaskId})`}
-              pointerEvents="none"
-            />
+            {!fullReveal && (
+              <rect
+                x="0"
+                y="0"
+                width="620"
+                height="1024"
+                fill={`url(#${rimGradId})`}
+                opacity="0.58"
+                mask={`url(#${rimMaskId})`}
+                pointerEvents="none"
+              />
+            )}
           </>
         )}
 
         {/* Opening Biometric Cyber-Visor Laser Sweep & Target Lock Reticle */}
-        {active && (
+        {active && !scanDone && (
           <g clipPath={`url(#${maskClipId})`} pointerEvents="none">
             <g className="animate-cyber-scan-beam">
               <rect
@@ -448,6 +506,7 @@ export default function PortraitReveal({ fullReveal, active = true }: PortraitRe
               transform="translate(298 182)"
               style={{ transformOrigin: "298px 182px" }}
               className="animate-visor-lock"
+              onAnimationEnd={() => setScanDone(true)}
             >
               <circle
                 r="74"

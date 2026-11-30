@@ -3,18 +3,29 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ChevronRight, Eye, Github, Linkedin, Mail, Shield } from "lucide-react";
 import { PROFILE } from "@/data/portfolio";
+import { useInViewport } from "@/hooks/useViewportOptimize";
 import ParallaxArtCanvas from "./ParallaxArtCanvas";
 import PortraitReveal from "./PortraitReveal";
 
 export default function Hero() {
   const heroRef = useRef<HTMLElement>(null);
+  const inView = useInViewport(heroRef, "120px", true);
   const [fullReveal, setFullReveal] = useState(false);
   const [introReady, setIntroReady] = useState(false);
 
   useEffect(() => {
+    let seenInSession = false;
+    try {
+      seenInSession = sessionStorage.getItem("ayaan_intro_seen") === "1";
+    } catch {
+      seenInSession = false;
+    }
+
     if (
       document.documentElement.dataset.introReady === "1" ||
       window.scrollY > 120 ||
+      Boolean(window.location.hash) ||
+      seenInSession ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       setIntroReady(true);
@@ -23,7 +34,7 @@ export default function Hero() {
 
     const onReveal = () => setIntroReady(true);
     window.addEventListener("ayaan:intro-reveal", onReveal, { once: true });
-    const safety = setTimeout(() => setIntroReady(true), 1750);
+    const safety = setTimeout(() => setIntroReady(true), 850);
 
     return () => {
       window.removeEventListener("ayaan:intro-reveal", onReveal);
@@ -35,20 +46,21 @@ export default function Hero() {
     <section
       ref={heroRef}
       id="top"
+      data-paused={!inView ? "true" : "false"}
       className="relative flex min-h-[100svh] flex-col justify-end overflow-hidden border-b border-[#DCE3EE] bg-[#F5F7FB] pt-16 sm:pt-18"
     >
       {/* LAYER 0: Multi-layer 2D colorful geometric & pattern parallax art */}
-      <ParallaxArtCanvas containerRef={heroRef} active={introReady} />
+      <ParallaxArtCanvas containerRef={heroRef} active={introReady} inView={inView} />
 
       {/* Visually hidden accessible H1 for screen readers & SEO */}
       <h1 className="sr-only">
-        Ayaan Ali ({PROFILE.name}) — {PROFILE.role} &amp; 3D Web Engineer in {PROFILE.location} | codewithayaan
+        Code With Ayaan (codewithayaan) — Mohammad Ayaan Ali (Ayaan Ali) | {PROFILE.role} &amp; 3D Web Engineer in {PROFILE.location}
       </h1>
 
       {/* MAIN STAGE */}
       <div
         className={`relative z-20 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-end px-4 sm:px-8 ${
-          introReady ? "animate-hero-camera" : "opacity-0 scale-[1.055]"
+          introReady ? "animate-hero-camera" : "opacity-0 scale-[1.035]"
         }`}
       >
         <div className="relative flex flex-col items-center">
@@ -57,7 +69,7 @@ export default function Hero() {
             {/* Giant Full-Viewport Cinematic Backdrop Typography passing cleanly BEHIND the portrait */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-[23%] z-0 w-[98vw] -translate-x-1/2 -translate-y-1/2 text-center blur-[1.1px] select-none sm:top-[32%] lg:top-[45%]"
+              className="pointer-events-none absolute left-1/2 top-[23%] z-0 w-[98vw] -translate-x-1/2 -translate-y-1/2 text-center opacity-90 [text-shadow:0_0_2px_rgba(20,20,19,0.24)] select-none sm:top-[32%] md:opacity-100 md:blur-[1.1px] md:[text-shadow:none] lg:top-[45%]"
             >
               <div
                 className={`${introReady ? "animate-hero-text-up" : "opacity-0"} font-display text-[clamp(3.15rem,13.6vw,9rem)] font-extrabold leading-[0.84] tracking-[-0.045em] text-[#141413] uppercase`}

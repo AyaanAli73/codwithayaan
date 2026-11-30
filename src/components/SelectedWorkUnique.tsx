@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Github, Globe, Layers } from "lucide-react";
 import { PROJECTS } from "@/data/portfolio";
+import { useInViewport, useViewportLayout } from "@/hooks/useViewportOptimize";
 import ProjectArtwork from "./ProjectArtwork";
 import ScrollReveal from "./ScrollReveal";
 
@@ -22,6 +23,10 @@ const CATEGORIES = [
  *   and keyed entrance transitions.
  */
 export default function SelectedWorkUnique() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const inView = useInViewport(sectionRef, "200px", false);
+  const layout = useViewportLayout(1024);
+
   const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>("All");
   const [activeId, setActiveId] = useState<string>(PROJECTS[0].id);
   const [detailTab, setDetailTab] = useState<"overview" | "architecture">("overview");
@@ -76,7 +81,12 @@ export default function SelectedWorkUnique() {
   };
 
   return (
-    <section id="work" className="border-b border-[#DCE3EE] bg-[#F5F7FB] py-16 sm:py-24 lg:py-28">
+    <section
+      ref={sectionRef}
+      id="work"
+      data-paused={!inView ? "true" : "false"}
+      className="cv-auto border-b border-[#DCE3EE] bg-[#F5F7FB] py-16 sm:py-24 lg:py-28"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-8">
         {/* SECTION HEADER */}
         <ScrollReveal>
@@ -117,6 +127,7 @@ export default function SelectedWorkUnique() {
         </ScrollReveal>
 
         {/* MOBILE UNIQUE 3D STACKED EXHIBITION CARD DECK (< lg) */}
+        {layout !== "desktop" && (
         <ScrollReveal delayMs={100} variant="scale" className="mt-7 lg:hidden">
           {/* Quick Index Selector + Swipe Controls */}
           <div className="mb-4 flex items-center justify-between gap-2">
@@ -325,8 +336,10 @@ export default function SelectedWorkUnique() {
             </article>
           </div>
         </ScrollReveal>
+        )}
 
         {/* DESKTOP EXHIBITION SPLIT STAGE: LEFT SPINE LEDGER + RIGHT STICKY VIEWPORT (lg+) */}
+        {layout !== "mobile" && (
         <ScrollReveal delayMs={120} className="mt-10 hidden lg:grid grid-cols-12 items-start gap-8">
           {/* LEFT: INTERACTIVE PROJECT SPINES */}
           <div className="col-span-5 divide-y-[1.5px] divide-[#141413]/15 border-y-[1.5px] border-[#141413]">
@@ -567,6 +580,7 @@ export default function SelectedWorkUnique() {
             </article>
           </div>
         </ScrollReveal>
+        )}
       </div>
     </section>
   );

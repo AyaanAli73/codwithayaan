@@ -5,19 +5,26 @@ import { useEffect, useRef } from "react";
 interface ParallaxArtCanvasProps {
   containerRef: React.RefObject<HTMLElement | null>;
   active?: boolean;
+  inView?: boolean;
 }
 
 /**
  * Multi-layer 2D Bauhaus / Risograph-inspired geometric vector artwork.
  * Orchestrated symmetrically/dynamically around the centered portrait so
  * colorful patterns and shapes frame the silhouette with GPU-accelerated
- * pointer + scroll parallax.
+ * pointer + scroll parallax while pausing work off-screen.
  */
-export default function ParallaxArtCanvas({ containerRef, active = true }: ParallaxArtCanvasProps) {
+export default function ParallaxArtCanvas({
+  containerRef,
+  active = true,
+  inView = true,
+}: ParallaxArtCanvasProps) {
   const layer1Ref = useRef<HTMLDivElement>(null);
   const layer2Ref = useRef<HTMLDivElement>(null);
   const layer3Ref = useRef<HTMLDivElement>(null);
   const layer4Ref = useRef<HTMLDivElement>(null);
+  const inViewRef = useRef(inView);
+  inViewRef.current = inView;
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -50,6 +57,8 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
 
     const tick = () => {
       rafId = 0;
+      if (!inViewRef.current) return;
+
       if (isFinePointer) {
         currentX += (targetX - currentX) * 0.085;
         currentY += (targetY - currentY) * 0.085;
@@ -66,11 +75,11 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
     };
 
     const scheduleTick = () => {
-      if (!rafId) rafId = requestAnimationFrame(tick);
+      if (!rafId && inViewRef.current) rafId = requestAnimationFrame(tick);
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      if (!isFinePointer || e.pointerType !== "mouse") return;
+      if (!isFinePointer || e.pointerType !== "mouse" || !inViewRef.current) return;
       const el = containerRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
@@ -89,6 +98,7 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
     };
 
     const handleScroll = () => {
+      if (!inViewRef.current) return;
       scrollY = window.scrollY;
       if (scrollY < window.innerHeight + 160) {
         scheduleTick();
@@ -112,6 +122,8 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
     };
   }, [containerRef]);
 
+  const layerWillChange = inView ? "md:will-change-transform" : "";
+
   return (
     <div
       aria-hidden="true"
@@ -133,9 +145,9 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
       />
 
       {/* LAYER 1 (FAR): Central Bauhaus Arch Backdrop & Compass Rings — soft cinematic DoF */}
-      <div ref={layer1Ref} className="absolute inset-0 opacity-85 blur-[2.8px] md:blur-[3.5px] md:opacity-90 will-change-transform">
+      <div ref={layer1Ref} className={`absolute inset-0 opacity-85 md:opacity-90 ${layerWillChange}`}>
         <svg
-          className="absolute left-1/2 top-[10%] h-[420px] w-[580px] -translate-x-1/2 sm:top-[12%] sm:h-[680px] sm:w-[980px]"
+          className="absolute left-1/2 top-[10%] h-[420px] w-[580px] -translate-x-1/2 blur-[2px] md:blur-[3.5px] sm:top-[12%] sm:h-[680px] sm:w-[980px]"
           viewBox="0 0 980 680"
           fill="none"
         >
@@ -184,9 +196,9 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
       </div>
 
       {/* LAYER 2 (MIDGROUND): Colorful SVG Pattern Fills — gentle lens softness */}
-      <div ref={layer2Ref} className="absolute inset-0 blur-[1.2px] md:blur-[1.6px] will-change-transform">
+      <div ref={layer2Ref} className={`absolute inset-0 ${layerWillChange}`}>
         <svg
-          className="absolute left-1/2 top-[6%] h-[430px] w-[660px] -translate-x-1/2 opacity-80 sm:top-[8%] sm:h-[700px] sm:w-[1140px] lg:opacity-95"
+          className="absolute left-1/2 top-[6%] h-[430px] w-[660px] -translate-x-1/2 opacity-80 md:blur-[1.6px] sm:top-[8%] sm:h-[700px] sm:w-[1140px] lg:opacity-95"
           viewBox="0 0 1140 700"
           fill="none"
         >
@@ -255,9 +267,9 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
       </div>
 
       {/* LAYER 3 (MID-HIGH): Wavy Vector Ribbons, Orbital Motifs & Stepped Pills */}
-      <div ref={layer3Ref} className="absolute inset-0 blur-[0.7px] will-change-transform">
+      <div ref={layer3Ref} className={`absolute inset-0 ${layerWillChange}`}>
         <svg
-          className="absolute left-1/2 top-[8%] h-[420px] w-[660px] -translate-x-1/2 opacity-75 sm:top-[10%] sm:h-[680px] sm:w-[1140px] lg:opacity-100"
+          className="absolute left-1/2 top-[8%] h-[420px] w-[660px] -translate-x-1/2 opacity-75 md:blur-[0.7px] sm:top-[10%] sm:h-[680px] sm:w-[1140px] lg:opacity-100"
           viewBox="0 0 1140 680"
           fill="none"
         >
@@ -305,7 +317,7 @@ export default function ParallaxArtCanvas({ containerRef, active = true }: Paral
       </div>
 
       {/* LAYER 4 (FOREGROUND MICRO-ACCENTS): Counter-moving Sparkles & Drafting Crosshairs */}
-      <div ref={layer4Ref} className="absolute inset-0 will-change-transform">
+      <div ref={layer4Ref} className={`absolute inset-0 ${layerWillChange}`}>
         <svg
           className="absolute left-1/2 top-[6%] h-[430px] w-[660px] -translate-x-1/2 opacity-80 sm:top-[8%] sm:h-[700px] sm:w-[1140px] lg:opacity-100"
           viewBox="0 0 1140 700"
